@@ -1,0 +1,134 @@
+<resources>
+    <string name="app_name">Tik Saver</string>
+    <string name="share_target_label">Save with Tik Saver</string>
+    <string name="developer_name">Shotblix</string>
+    <string name="package_name_display">com.shotblix.tiksaver</string>
+    <string name="support_email">bsbsgbsge@gmail.com</string>
+    <string name="telegram_handle">&#64;tpwxyzz</string>
+    <string name="telegram_url">https://t.me/tpwxyzz</string>
+    <string name="copyright_notice">© 2026 Shotblix. All rights reserved.</string>
+    <string name="app_description">Tik Saver provides a clean, simple and advertisement-free video-saving experience.</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_downloads">Downloads</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Home -->
+    <string name="home_headline">Save a video</string>
+    <string name="home_subtitle">Paste a supported video link or share one directly from another app.</string>
+    <string name="input_placeholder">Paste video link</string>
+    <string name="action_paste">Paste</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_download">Download</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_open_downloads">Open Downloads</string>
+    <string name="action_open_original">Open in browser</string>
+    <string name="action_open_video">Open</string>
+    <string name="action_share">Share</string>
+    <string name="action_delete">Delete</string>
+    <string name="shared_link_badge">Shared link ready</string>
+    <string name="authorization_note">Only save videos you own or have permission to download.</string>
+    <string name="clipboard_empty">Clipboard is empty</string>
+    <string name="status_valid_direct">Ready to download</string>
+    <string name="status_valid_tiktok">TikTok link detected — check details</string>
+    <string name="action_check_link">Check link</string>
+    <string name="status_checking">Checking link details…</string>
+    <string name="status_downloading">Downloading video…</string>
+    <string name="status_saved">Saved to Downloads</string>
+    <string name="status_cancelled">Download cancelled</string>
+    <string name="error_invalid_url">Please enter a valid https:// video link.</string>
+    <string name="error_insecure_url">Only secure https:// links are supported.</string>
+    <string name="error_wifi_only">Wi-Fi only mode is enabled. Connect to Wi-Fi or turn it off in Settings.</string>
+    <string name="error_no_network">No internet connection. Check your network and try again.</string>
+    <string name="error_not_video">This link did not return a downloadable video file.</string>
+    <string name="error_http_failed">Could not access this link (HTTP %1$d).</string>
+    <string name="error_tiktok_unavailable">This TikTok video is unavailable, private, or cannot be accessed.</string>
+    <string name="tiktok_respect_notice">Tik Saver respects creator permissions and platform terms. Direct file downloads are only available for authorized video URLs without platform restrictions. You can open this post to use the platform\'s built-in Save option if the creator allows it.</string>
+    <string name="tiktok_meta_found">Public post verified</string>
+    <string name="tiktok_meta_author">By %1$s</string>
+    <string name="home_recent_title">Recent save</string>
+    <string name="home_how_it_works">Paste · Check · Save</string>
+
+    <!-- Downloads -->
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_empty_title">No downloads yet</string>
+    <string name="downloads_empty_subtitle">Videos you save from Home will appear here for quick viewing and sharing.</string>
+    <string name="downloads_go_home">Go to Home</string>
+    <string name="downloads_count_singular">1 video</string>
+    <string name="downloads_count_plural">%1$d videos</string>
+    <string name="delete_video_title">Delete video?</string>
+    <string name="delete_video_message">This will permanently remove \"%1$s\" from Downloads and your device storage.</string>
+    <string name="file_missing_label">File removed outside app</string>
+    <string name="error_no_player">No app found to open this video.</string>
+    <string name="error_file_missing">This video file is no longer available on the device.</string>
+    <string name="share_video_chooser">Share video</string>
+    <string name="video_deleted">Video deleted</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_system">System default</string>
+    <string name="settings_accent_color">Accent color</string>
+    <string name="accent_purple">Purple</string>
+    <string name="accent_indigo">Indigo</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_plum">Plum</string>
+    <string name="accent_teal">Teal</string>
+    <string name="settings_dynamic_color">Dynamic color</string>
+    <string name="settings_dynamic_color_desc">Match your device wallpaper on Android 12+</string>
+
+    <string name="settings_section_downloads">Downloads</string>
+    <string name="settings_wifi_only">Download over Wi-Fi only</string>
+    <string name="settings_wifi_only_desc">Prevent video downloads on mobile data</string>
+    <string name="settings_auto_paste">Auto-detect copied link</string>
+    <string name="settings_auto_paste_desc">Offer to fill a valid link from your clipboard on return</string>
+    <string name="settings_save_location">Save location</string>
+    <string name="settings_save_location_value">Movies/TikSaver</string>
+    <string name="settings_save_location_legacy">App Movies/TikSaver</string>
+    <string name="settings_extract_metadata">Extract video titles</string>
+    <string name="settings_extract_metadata_desc">Read title and duration from saved files</string>
+
+    <string name="settings_section_storage">Storage</string>
+    <string name="settings_used_by_app">Saved videos</string>
+    <string name="settings_device_free">Device free space</string>
+    <string name="settings_clear_history">Clear download history</string>
+    <string name="settings_clear_history_desc">Remove history entries and optionally delete saved files</string>
+    <string name="clear_history_title">Clear download history?</string>
+    <string name="clear_history_message">Choose whether to clear only the list in Tik Saver or also delete the saved video files from your device.</string>
+    <string name="clear_history_only">History only</string>
+    <string name="clear_history_and_files">History &amp; files</string>
+    <string name="history_cleared">Download history cleared</string>
+
+    <string name="settings_section_info">Support &amp; Info</string>
+    <string name="settings_privacy_policy">Privacy Policy</string>
+    <string name="settings_terms_of_service">Terms of Service</string>
+    <string name="settings_help_support">Help and Support</string>
+    <string name="settings_about">About Tik Saver</string>
+
+    <!-- About -->
+    <string name="about_title">About Tik Saver</string>
+    <string name="about_developer">Developer</string>
+    <string name="about_package_name">Package name</string>
+    <string name="about_support_email">Support email</string>
+    <string name="about_telegram">Telegram</string>
+    <string name="about_version">Version</string>
+    <string name="about_legal_section">Legal</string>
+    <string name="about_ad_free_badge">Advertisement-free</string>
+    <string name="copied_to_clipboard">Copied to clipboard</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_app_icon">Tik Saver app icon</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_clear_link">Clear video link</string>
+    <string name="cd_paste_link">Paste video link from clipboard</string>
+    <string name="cd_video_thumbnail">Video thumbnail for %1$s</string>
+    <string name="cd_open_video">Open video</string>
+    <string name="cd_share_video">Share video</string>
+    <string name="cd_delete_video">Delete video</string>
+    <string name="cd_accent_selected">%1$s accent selected</string>
+</resources>

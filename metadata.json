@@ -1,0 +1,6 @@
+{
+  "name": "Tik Saver",
+  "description": "Tik Saver provides a clean, simple and advertisement-free video-saving experience.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

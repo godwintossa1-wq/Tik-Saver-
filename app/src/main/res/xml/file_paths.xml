@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-files-path
+        name="saved_videos"
+        path="Movies/TikSaver/" />
+    <cache-path
+        name="video_thumbs"
+        path="thumbs/" />
+</paths>
