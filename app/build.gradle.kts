@@ -16,8 +16,25 @@ android {
     applicationId = "com.shotblix.tiksaver"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 2
+    versionName = "1.1.0"
+
+    val envFile = rootProject.file(".env")
+    val envUrlFromFile = if (envFile.exists()) {
+      envFile.readLines()
+        .firstOrNull { it.trim().startsWith("MEDIA_API_BASE_URL=") }
+        ?.substringAfter("=")
+        ?.trim()
+        ?.trim('"', '\'')
+        .orEmpty()
+    } else {
+      ""
+    }
+    val mediaApiBaseUrl = (System.getenv("MEDIA_API_BASE_URL") ?: envUrlFromFile)
+      .trim()
+      .replace("\\", "\\\\")
+      .replace("\"", "\\\"")
+    buildConfigField("String", "MEDIA_API_BASE_URL", "\"$mediaApiBaseUrl\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,9 +21,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -55,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.download.SavedMediaType
 import com.example.data.model.DownloadedVideo
 import com.example.util.FormatUtils
 import com.example.util.IntentUtils
@@ -80,7 +84,6 @@ fun DownloadsScreen(
                 .fillMaxSize()
                 .widthIn(max = 680.dp)
         ) {
-            // Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -178,7 +181,7 @@ fun DownloadsScreen(
                 ) {
                     items(items = downloads, key = { it.id }) { video ->
                         val isMissing = missingFileIds.contains(video.id)
-                        DownloadedVideoCard(
+                        DownloadedMediaCard(
                             video = video,
                             isMissing = isMissing,
                             onOpenClick = {
@@ -254,7 +257,7 @@ fun DownloadsScreen(
 }
 
 @Composable
-private fun DownloadedVideoCard(
+private fun DownloadedMediaCard(
     video: DownloadedVideo,
     isMissing: Boolean,
     onOpenClick: () -> Unit,
@@ -262,6 +265,7 @@ private fun DownloadedVideoCard(
     onDeleteClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val mediaType = remember(video.mediaType) { SavedMediaType.fromKey(video.mediaType) }
     val durationLabel = remember(video.durationMs) { FormatUtils.formatDuration(video.durationMs) }
     val dateLabel = remember(video.downloadedAt) { FormatUtils.formatDate(context, video.downloadedAt) }
     val sizeLabel = remember(video.sizeBytes) { FormatUtils.formatFileSize(video.sizeBytes) }
@@ -287,15 +291,32 @@ private fun DownloadedVideoCard(
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (!video.thumbnailPath.isNullOrBlank()) {
-                        AsyncImage(
+                    when {
+                        mediaType == SavedMediaType.PHOTO && !isMissing -> AsyncImage(
+                            model = Uri.parse(video.contentUri),
+                            contentDescription = stringResource(R.string.cd_video_thumbnail, video.title),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        !video.thumbnailPath.isNullOrBlank() -> AsyncImage(
                             model = File(video.thumbnailPath),
                             contentDescription = stringResource(R.string.cd_video_thumbnail, video.title),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
-                    } else {
-                        Icon(
+                        mediaType == SavedMediaType.AUDIO -> Icon(
+                            imageVector = Icons.Rounded.Audiotrack,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        mediaType == SavedMediaType.PHOTO -> Icon(
+                            imageVector = Icons.Rounded.Image,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        else -> Icon(
                             imageVector = Icons.Rounded.VideoLibrary,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -332,10 +353,13 @@ private fun DownloadedVideoCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(6.dp))
+                    val metaLine = listOfNotNull(video.formatLabel, sizeLabel).joinToString(" · ")
                     Text(
-                        text = sizeLabel,
+                        text = metaLine,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(

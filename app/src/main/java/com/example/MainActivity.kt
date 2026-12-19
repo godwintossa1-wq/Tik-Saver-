@@ -250,8 +250,11 @@ private fun TikSaverRoot(viewModel: MainViewModel) {
                                         }
                                     },
                                     onClearClicked = viewModel::clearLink,
-                                    onPrimaryActionClicked = viewModel::startPrimaryAction,
-                                    onCancelClicked = viewModel::cancelDownload,
+                                    onFetchClicked = viewModel::fetchMediaDetails,
+                                    onDownloadOptionClicked = viewModel::downloadSingleOption,
+                                    onDownloadAllPhotosClicked = viewModel::downloadAllPhotos,
+                                    onCancelClicked = viewModel::cancelActiveOperation,
+                                    onReturnToPreviewClicked = viewModel::returnToPreview,
                                     onApplyClipboardLink = viewModel::applyDetectedClipboardLink,
                                     onDismissClipboardLink = viewModel::dismissDetectedClipboardLink,
                                     onOpenDownloadsTab = { currentTab = MainTab.DOWNLOADS }
@@ -307,16 +310,11 @@ private fun TikSaverRoot(viewModel: MainViewModel) {
                                     NavigationBarItem(
                                         selected = selected,
                                         onClick = { currentTab = tab },
+                                        alwaysShowLabel = false,
                                         icon = {
                                             Icon(
                                                 imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                                                 contentDescription = stringResource(tab.labelRes)
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = stringResource(tab.labelRes),
-                                                maxLines = 1
                                             )
                                         },
                                         modifier = Modifier.testTag(tab.testTag)
@@ -340,16 +338,11 @@ private fun TikSaverRoot(viewModel: MainViewModel) {
                                     NavigationRailItem(
                                         selected = selected,
                                         onClick = { currentTab = tab },
+                                        alwaysShowLabel = false,
                                         icon = {
                                             Icon(
                                                 imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                                                 contentDescription = stringResource(tab.labelRes)
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = stringResource(tab.labelRes),
-                                                maxLines = 1
                                             )
                                         },
                                         modifier = Modifier.testTag(tab.testTag)

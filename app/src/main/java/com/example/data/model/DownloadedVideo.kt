@@ -14,5 +14,7 @@ data class DownloadedVideo(
     val mimeType: String = "video/mp4",
     val sizeBytes: Long,
     val durationMs: Long? = null,
-    val downloadedAt: Long = System.currentTimeMillis()
+    val downloadedAt: Long = System.currentTimeMillis(),
+    val mediaType: String = "VIDEO",
+    val formatLabel: String? = null
 )

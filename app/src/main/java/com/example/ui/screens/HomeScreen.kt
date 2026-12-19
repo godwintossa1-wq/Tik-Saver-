@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,13 +30,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -70,6 +74,10 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.download.LinkKind
+import com.example.data.download.MediaDownloadOption
+import com.example.data.download.MediaFormatOptionType
+import com.example.data.download.ResolvedMedia
+import com.example.data.download.SavedMediaType
 import com.example.data.download.TikTokPostMetadata
 import com.example.data.model.DownloadedVideo
 import com.example.ui.HomeDownloadState
@@ -86,8 +94,11 @@ fun HomeScreen(
     onLinkChanged: (String) -> Unit,
     onPasteClicked: () -> Unit,
     onClearClicked: () -> Unit,
-    onPrimaryActionClicked: () -> Unit,
+    onFetchClicked: () -> Unit,
+    onDownloadOptionClicked: (MediaDownloadOption) -> Unit,
+    onDownloadAllPhotosClicked: () -> Unit,
     onCancelClicked: () -> Unit,
+    onReturnToPreviewClicked: () -> Unit,
     onApplyClipboardLink: () -> Unit,
     onDismissClipboardLink: () -> Unit,
     onOpenDownloadsTab: () -> Unit,
@@ -127,9 +138,9 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // Hero Headline
+            // Headline
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.Start
@@ -149,7 +160,7 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Shared link badge or detected clipboard chip
+            // Shared link badge
             AnimatedVisibility(visible = state.isFromShareIntent && state.linkInput.isNotBlank()) {
                 Surface(
                     shape = RoundedCornerShape(50),
@@ -178,6 +189,7 @@ fun HomeScreen(
                 }
             }
 
+            // Auto-detected clipboard chip
             AnimatedVisibility(
                 visible = !state.detectedClipboardLink.isNullOrBlank() && state.linkInput.isBlank()
             ) {
@@ -288,17 +300,21 @@ fun HomeScreen(
                     onDone = {
                         keyboard?.hide()
                         if (state.validatedLink.isSupported) {
-                            onPrimaryActionClicked()
+                            onFetchClicked()
                         }
                     }
                 )
             )
 
-            // Subtle validation status below field
+            // Validation hint
             AnimatedVisibility(visible = state.linkInput.isNotBlank() && state.downloadState is HomeDownloadState.Idle) {
                 val (statusText, statusColor) = when (state.validatedLink.kind) {
-                    LinkKind.TIKTOK_PAGE -> stringResource(R.string.status_valid_tiktok) to MaterialTheme.colorScheme.primary
-                    LinkKind.DIRECT_VIDEO, LinkKind.HTTPS_OTHER -> stringResource(R.string.status_valid_direct) to MaterialTheme.colorScheme.primary
+                    LinkKind.TIKTOK_VIDEO_PAGE -> stringResource(R.string.status_valid_tiktok) to MaterialTheme.colorScheme.primary
+                    LinkKind.TIKTOK_PHOTO_PAGE -> stringResource(R.string.status_valid_tiktok_photo) to MaterialTheme.colorScheme.primary
+                    LinkKind.DIRECT_VIDEO,
+                    LinkKind.DIRECT_AUDIO,
+                    LinkKind.DIRECT_IMAGE,
+                    LinkKind.HTTPS_OTHER -> stringResource(R.string.status_valid_direct) to MaterialTheme.colorScheme.primary
                     LinkKind.INSECURE_HTTP -> stringResource(R.string.error_insecure_url) to MaterialTheme.colorScheme.error
                     LinkKind.INVALID -> stringResource(R.string.error_invalid_url) to MaterialTheme.colorScheme.error
                     LinkKind.EMPTY -> "" to MaterialTheme.colorScheme.onSurfaceVariant
@@ -321,7 +337,7 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Primary Action Buttons
+            // Primary Action Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -351,11 +367,10 @@ fun HomeScreen(
                 }
 
                 if (state.validatedLink.isSupported) {
-                    val isTikTok = state.validatedLink.isTikTokPage
                     Button(
                         onClick = {
                             keyboard?.hide()
-                            onPrimaryActionClicked()
+                            onFetchClicked()
                         },
                         enabled = !isBusy,
                         shape = RoundedCornerShape(24.dp),
@@ -365,15 +380,13 @@ fun HomeScreen(
                             .testTag("download_button")
                     ) {
                         Icon(
-                            imageVector = if (isTikTok) Icons.Rounded.Search else Icons.Rounded.Download,
+                            imageVector = Icons.Rounded.Search,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(
-                                if (isTikTok) R.string.action_check_link else R.string.action_download
-                            ),
+                            text = stringResource(R.string.action_check_link),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -382,7 +395,7 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Status / Progress / Outcome Card
+            // Dynamic Content Area
             AnimatedContent(
                 targetState = state.downloadState,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -431,11 +444,29 @@ fun HomeScreen(
                         }
                     }
 
+                    is HomeDownloadState.ResolvedPreview -> {
+                        if (downloadState.media.contentType == SavedMediaType.PHOTO) {
+                            PhotoPostPreviewCard(
+                                media = downloadState.media,
+                                onDownloadPhoto = onDownloadOptionClicked,
+                                onDownloadAll = onDownloadAllPhotosClicked
+                            )
+                        } else {
+                            VideoOrAudioPreviewCard(
+                                media = downloadState.media,
+                                onDownloadOption = onDownloadOptionClicked
+                            )
+                        }
+                    }
+
                     is HomeDownloadState.Downloading -> {
                         DownloadProgressCard(
+                            label = downloadState.label,
                             bytesDownloaded = downloadState.bytesDownloaded,
                             totalBytes = downloadState.totalBytes,
                             fraction = downloadState.fraction,
+                            currentItemIndex = downloadState.currentItemIndex,
+                            totalItems = downloadState.totalItems,
                             onCancelClick = onCancelClicked
                         )
                     }
@@ -444,17 +475,25 @@ fun HomeScreen(
                         SavedSuccessCard(
                             video = downloadState.video,
                             onOpenClick = { IntentUtils.openVideo(context, downloadState.video) },
+                            onViewDownloadsClick = onOpenDownloadsTab,
+                            onBackToFormats = if (state.lastResolvedMedia != null && state.lastResolvedMedia.options.size > 1) {
+                                onReturnToPreviewClicked
+                            } else {
+                                null
+                            }
+                        )
+                    }
+
+                    is HomeDownloadState.SavedBatch -> {
+                        SavedBatchSuccessCard(
+                            savedCount = downloadState.items.size,
+                            failedCount = downloadState.failedCount,
                             onViewDownloadsClick = onOpenDownloadsTab
                         )
                     }
 
                     is HomeDownloadState.TikTokPreview -> {
-                        TikTokPreviewCard(
-                            metadata = downloadState.metadata,
-                            onOpenOriginal = {
-                                IntentUtils.openBrowser(context, downloadState.metadata.sourceUrl)
-                            }
-                        )
+                        TikTokMissingApiCard(metadata = downloadState.metadata)
                     }
 
                     is HomeDownloadState.Cancelled -> {
@@ -480,7 +519,13 @@ fun HomeScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f)
                                 )
-                                TextButton(onClick = onPrimaryActionClicked) {
+                                TextButton(
+                                    onClick = if (state.lastResolvedMedia != null) {
+                                        onReturnToPreviewClicked
+                                    } else {
+                                        onFetchClicked
+                                    }
+                                ) {
                                     Text(stringResource(R.string.action_retry))
                                 }
                             }
@@ -495,7 +540,7 @@ fun HomeScreen(
                         }
                         ErrorStatusCard(
                             message = message,
-                            onRetryClick = if (state.validatedLink.isSupported) onPrimaryActionClicked else null
+                            onRetryClick = if (state.validatedLink.isSupported) onFetchClicked else null
                         )
                     }
                 }
@@ -503,7 +548,6 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            // Subtle authorization note
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -531,12 +575,302 @@ fun HomeScreen(
 }
 
 @Composable
+private fun VideoOrAudioPreviewCard(
+    media: ResolvedMedia,
+    onDownloadOption: (MediaDownloadOption) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        tonalElevation = 1.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("resolved_media_card")
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 76.dp, height = 76.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!media.thumbnailUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = media.thumbnailUrl,
+                            contentDescription = stringResource(R.string.cd_video_thumbnail, media.title),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (media.contentType == SavedMediaType.AUDIO) {
+                                Icons.Rounded.Audiotrack
+                            } else {
+                                Icons.Rounded.VideoLibrary
+                            },
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = media.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!media.authorName.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.tiktok_meta_author, media.authorName),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = stringResource(R.string.available_formats_label),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                media.options.forEach { option ->
+                    val sizeText = option.sizeBytes?.takeIf { it > 0L }
+                        ?.let { FormatUtils.formatFileSize(it) }
+                        ?: stringResource(R.string.size_unavailable)
+                    val isAudio = option.formatType == MediaFormatOptionType.AUDIO
+
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onDownloadOption(option) }
+                            .testTag("download_option_${option.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (isAudio) Icons.Rounded.Audiotrack else Icons.Rounded.VideoLibrary,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = option.formatType.displayLabel,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = sizeText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Download,
+                                        contentDescription = option.formatType.displayLabel,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhotoPostPreviewCard(
+    media: ResolvedMedia,
+    onDownloadPhoto: (MediaDownloadOption) -> Unit,
+    onDownloadAll: () -> Unit
+) {
+    val countLabel = if (media.options.size == 1) {
+        stringResource(R.string.photo_count_singular)
+    } else {
+        stringResource(R.string.photo_count_plural, media.options.size)
+    }
+    val totalSize = media.totalSizeBytes
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        tonalElevation = 1.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("photo_post_card")
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = media.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "$countLabel · ${stringResource(R.string.format_photo_hd_no_watermark)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Horizontal preview strip for single or multi-image photo posts
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(vertical = 2.dp)
+            ) {
+                items(media.options, key = { it.id }) { photo ->
+                    val sizeText = photo.sizeBytes?.takeIf { it > 0L }
+                        ?.let { FormatUtils.formatFileSize(it) }
+                        ?: stringResource(R.string.size_unavailable)
+
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.width(148.dp)
+                    ) {
+                        Column {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(148.dp)
+                                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AsyncImage(
+                                    model = photo.previewUrl ?: photo.url,
+                                    contentDescription = stringResource(R.string.cd_video_thumbnail, media.title),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = sizeText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { onDownloadPhoto(photo) },
+                                    modifier = Modifier.testTag("save_photo_${photo.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Download,
+                                        contentDescription = stringResource(R.string.action_save_image),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            val buttonText = if (media.options.size > 1) {
+                if (totalSize != null) {
+                    "${stringResource(R.string.action_download_all, media.options.size)} · ${FormatUtils.formatFileSize(totalSize)}"
+                } else {
+                    stringResource(R.string.action_download_all, media.options.size)
+                }
+            } else {
+                val singleSize = media.options.firstOrNull()?.sizeBytes?.takeIf { it > 0L }
+                if (singleSize != null) {
+                    "${stringResource(R.string.format_photo_hd_no_watermark)} · ${FormatUtils.formatFileSize(singleSize)}"
+                } else {
+                    stringResource(R.string.format_photo_hd_no_watermark)
+                }
+            }
+
+            Button(
+                onClick = {
+                    if (media.options.size == 1) {
+                        onDownloadPhoto(media.options.first())
+                    } else {
+                        onDownloadAll()
+                    }
+                },
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("download_all_photos_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(buttonText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
 private fun DownloadProgressCard(
+    label: String,
     bytesDownloaded: Long,
     totalBytes: Long,
     fraction: Float?,
+    currentItemIndex: Int,
+    totalItems: Int,
     onCancelClick: () -> Unit
 ) {
+    val heading = if (totalItems > 1) {
+        stringResource(R.string.status_downloading_item, currentItemIndex, totalItems)
+    } else {
+        "${stringResource(R.string.status_downloading)} ($label)"
+    }
+
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -550,9 +884,11 @@ private fun DownloadProgressCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.status_downloading),
+                    text = heading,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 if (fraction != null) {
@@ -615,7 +951,8 @@ private fun DownloadProgressCard(
 private fun SavedSuccessCard(
     video: DownloadedVideo,
     onOpenClick: () -> Unit,
-    onViewDownloadsClick: () -> Unit
+    onViewDownloadsClick: () -> Unit,
+    onBackToFormats: (() -> Unit)?
 ) {
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -636,12 +973,18 @@ private fun SavedSuccessCard(
                 Text(
                     text = stringResource(R.string.status_saved),
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.weight(1f)
                 )
+                if (onBackToFormats != null) {
+                    TextButton(onClick = onBackToFormats) {
+                        Text(stringResource(R.string.available_formats_label))
+                    }
+                }
             }
             Spacer(modifier = Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                VideoThumbBox(thumbnailPath = video.thumbnailPath, title = video.title)
+                MediaThumbBox(item = video)
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -652,8 +995,12 @@ private fun SavedSuccessCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(4.dp))
+                    val detail = listOfNotNull(
+                        video.formatLabel,
+                        FormatUtils.formatFileSize(video.sizeBytes)
+                    ).joinToString(" · ")
                     Text(
-                        text = FormatUtils.formatFileSize(video.sizeBytes),
+                        text = detail,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -703,10 +1050,60 @@ private fun SavedSuccessCard(
 }
 
 @Composable
-private fun TikTokPreviewCard(
-    metadata: TikTokPostMetadata,
-    onOpenOriginal: () -> Unit
+private fun SavedBatchSuccessCard(
+    savedCount: Int,
+    failedCount: Int,
+    onViewDownloadsClick: () -> Unit
 ) {
+    val label = if (failedCount > 0) {
+        stringResource(R.string.status_saved_batch_partial, savedCount, failedCount)
+    } else {
+        stringResource(R.string.status_saved_batch, savedCount)
+    }
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("download_batch_saved_card")
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Button(
+                onClick = onViewDownloadsClick,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FolderOpen,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.action_open_downloads))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TikTokMissingApiCard(metadata: TikTokPostMetadata) {
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -717,14 +1114,16 @@ private fun TikTokPreviewCard(
         Column(modifier = Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
+                    imageVector = if (metadata.isPhotoPost) Icons.Rounded.Image else Icons.Rounded.VideoLibrary,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.tiktok_meta_found),
+                    text = stringResource(
+                        if (metadata.isPhotoPost) R.string.tiktok_meta_found_photo else R.string.tiktok_meta_found
+                    ),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -747,7 +1146,7 @@ private fun TikTokPreviewCard(
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Rounded.VideoLibrary,
+                            imageVector = if (metadata.isPhotoPost) Icons.Rounded.Image else Icons.Rounded.VideoLibrary,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -775,29 +1174,25 @@ private fun TikTokPreviewCard(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer
             ) {
-                Text(
-                    text = stringResource(R.string.tiktok_respect_notice),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(14.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(14.dp))
-            Button(
-                onClick = onOpenOriginal,
-                shape = RoundedCornerShape(50),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("open_original_link_button")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.action_open_original))
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = stringResource(R.string.tiktok_missing_api_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(
+                            if (metadata.resolverConfigured) {
+                                R.string.tiktok_resolver_fallback_notice
+                            } else {
+                                R.string.tiktok_missing_api_notice
+                            }
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }
@@ -892,7 +1287,7 @@ private fun RecentSaveCard(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                VideoThumbBox(thumbnailPath = video.thumbnailPath, title = video.title)
+                MediaThumbBox(item = video)
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -929,10 +1324,8 @@ private fun RecentSaveCard(
 }
 
 @Composable
-private fun VideoThumbBox(
-    thumbnailPath: String?,
-    title: String
-) {
+private fun MediaThumbBox(item: DownloadedVideo) {
+    val mediaType = SavedMediaType.fromKey(item.mediaType)
     Box(
         modifier = Modifier
             .size(64.dp)
@@ -940,15 +1333,26 @@ private fun VideoThumbBox(
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center
     ) {
-        if (!thumbnailPath.isNullOrBlank()) {
-            AsyncImage(
-                model = File(thumbnailPath),
-                contentDescription = stringResource(R.string.cd_video_thumbnail, title),
+        when {
+            mediaType == SavedMediaType.PHOTO -> AsyncImage(
+                model = android.net.Uri.parse(item.contentUri),
+                contentDescription = stringResource(R.string.cd_video_thumbnail, item.title),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-        } else {
-            Icon(
+            !item.thumbnailPath.isNullOrBlank() -> AsyncImage(
+                model = File(item.thumbnailPath),
+                contentDescription = stringResource(R.string.cd_video_thumbnail, item.title),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            mediaType == SavedMediaType.AUDIO -> Icon(
+                imageVector = Icons.Rounded.Audiotrack,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(26.dp)
+            )
+            else -> Icon(
                 imageVector = Icons.Rounded.VideoLibrary,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,

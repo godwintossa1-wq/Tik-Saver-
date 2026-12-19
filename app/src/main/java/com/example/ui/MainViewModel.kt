@@ -7,6 +7,8 @@ import com.example.R
 import com.example.data.download.DownloadOutcome
 import com.example.data.download.LinkKind
 import com.example.data.download.LinkValidator
+import com.example.data.download.MediaDownloadOption
+import com.example.data.download.ResolvedMedia
 import com.example.data.download.StorageStats
 import com.example.data.download.TikTokPostMetadata
 import com.example.data.download.ValidatedLink
@@ -28,15 +30,19 @@ import kotlinx.coroutines.launch
 sealed interface HomeDownloadState {
     data object Idle : HomeDownloadState
     data object CheckingLink : HomeDownloadState
+    data class ResolvedPreview(val media: ResolvedMedia) : HomeDownloadState
     data class Downloading(
-        val url: String,
+        val label: String,
         val bytesDownloaded: Long = 0L,
-        val totalBytes: Long = -1L
+        val totalBytes: Long = -1L,
+        val currentItemIndex: Int = 1,
+        val totalItems: Int = 1
     ) : HomeDownloadState {
         val fraction: Float?
             get() = if (totalBytes > 0L) (bytesDownloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else null
     }
     data class Saved(val video: DownloadedVideo) : HomeDownloadState
+    data class SavedBatch(val items: List<DownloadedVideo>, val failedCount: Int) : HomeDownloadState
     data class TikTokPreview(val metadata: TikTokPostMetadata) : HomeDownloadState
     data class Cancelled(val url: String) : HomeDownloadState
     data class Error(
@@ -51,6 +57,7 @@ data class HomeUiState(
     val validatedLink: ValidatedLink = LinkValidator.validate(""),
     val isFromShareIntent: Boolean = false,
     val downloadState: HomeDownloadState = HomeDownloadState.Idle,
+    val lastResolvedMedia: ResolvedMedia? = null,
     val detectedClipboardLink: String? = null
 )
 
@@ -92,7 +99,7 @@ class MainViewModel(
     private val _navigateToHomeTrigger = MutableStateFlow(0L)
     val navigateToHomeTrigger: StateFlow<Long> = _navigateToHomeTrigger.asStateFlow()
 
-    private var downloadJob: Job? = null
+    private var activeJob: Job? = null
     private var lastSuggestedClip: String? = null
 
     init {
@@ -113,18 +120,14 @@ class MainViewModel(
     fun onLinkChanged(input: String, fromShare: Boolean = false) {
         val validated = LinkValidator.validate(input)
         _homeState.update { current ->
-            val resetState = if (current.downloadState is HomeDownloadState.Downloading ||
+            val keepBusy = current.downloadState is HomeDownloadState.Downloading ||
                 current.downloadState is HomeDownloadState.CheckingLink
-            ) {
-                current.downloadState
-            } else {
-                HomeDownloadState.Idle
-            }
             current.copy(
                 linkInput = input,
                 validatedLink = validated,
                 isFromShareIntent = fromShare,
-                downloadState = resetState,
+                downloadState = if (keepBusy) current.downloadState else HomeDownloadState.Idle,
+                lastResolvedMedia = if (keepBusy) current.lastResolvedMedia else null,
                 detectedClipboardLink = if (input.isNotBlank()) null else current.detectedClipboardLink
             )
         }
@@ -136,9 +139,8 @@ class MainViewModel(
         onLinkChanged(extracted, fromShare = true)
         _navigateToHomeTrigger.value = System.currentTimeMillis()
         val validated = LinkValidator.validate(extracted)
-        if (validated.isTikTokPage) {
-            // Automatically check public oEmbed metadata for a shared TikTok link
-            startPrimaryAction()
+        if (validated.isSupported) {
+            fetchMediaDetails()
         }
     }
 
@@ -169,21 +171,20 @@ class MainViewModel(
     }
 
     fun clearLink() {
-        cancelDownload()
+        cancelActiveOperation()
         _homeState.update {
             HomeUiState(
                 linkInput = "",
                 validatedLink = LinkValidator.validate(""),
                 isFromShareIntent = false,
-                downloadState = HomeDownloadState.Idle
+                downloadState = HomeDownloadState.Idle,
+                lastResolvedMedia = null
             )
         }
     }
 
-    fun startPrimaryAction() {
-        val state = _homeState.value
-        val validated = state.validatedLink
-
+    fun fetchMediaDetails() {
+        val validated = _homeState.value.validatedLink
         when (validated.kind) {
             LinkKind.EMPTY -> return
             LinkKind.INVALID -> {
@@ -198,29 +199,25 @@ class MainViewModel(
                 }
                 return
             }
-            LinkKind.TIKTOK_PAGE -> {
-                val url = validated.normalizedUrl ?: return
-                checkTikTokLink(url)
-            }
-            LinkKind.DIRECT_VIDEO, LinkKind.HTTPS_OTHER -> {
-                val url = validated.normalizedUrl ?: return
-                downloadDirectVideo(url)
-            }
+            else -> Unit
         }
-    }
 
-    private fun checkTikTokLink(url: String) {
-        downloadJob?.cancel()
-        downloadJob = viewModelScope.launch {
+        activeJob?.cancel()
+        activeJob = viewModelScope.launch {
             _homeState.update { it.copy(downloadState = HomeDownloadState.CheckingLink) }
-            val outcome = repository.checkTikTokLink(
-                url = url,
+            val outcome = repository.resolveLink(
+                validated = validated,
                 wifiOnly = preferences.value.wifiOnly
             )
             _homeState.update { current ->
                 when (outcome) {
+                    is DownloadOutcome.Resolved -> current.copy(
+                        downloadState = HomeDownloadState.ResolvedPreview(outcome.media),
+                        lastResolvedMedia = outcome.media
+                    )
                     is DownloadOutcome.TikTokInfo -> current.copy(
-                        downloadState = HomeDownloadState.TikTokPreview(outcome.metadata)
+                        downloadState = HomeDownloadState.TikTokPreview(outcome.metadata),
+                        lastResolvedMedia = null
                     )
                     is DownloadOutcome.Error -> current.copy(
                         downloadState = HomeDownloadState.Error(
@@ -235,26 +232,35 @@ class MainViewModel(
                     is DownloadOutcome.Saved -> current.copy(
                         downloadState = HomeDownloadState.Saved(outcome.video)
                     )
+                    is DownloadOutcome.SavedBatch -> current.copy(
+                        downloadState = HomeDownloadState.SavedBatch(outcome.items, outcome.failedCount)
+                    )
                 }
             }
         }
     }
 
-    private fun downloadDirectVideo(url: String) {
-        downloadJob?.cancel()
-        downloadJob = viewModelScope.launch {
+    fun downloadSingleOption(option: MediaDownloadOption) {
+        val media = _homeState.value.lastResolvedMedia ?: return
+        activeJob?.cancel()
+        activeJob = viewModelScope.launch {
             val prefs = preferences.value
+            val totalKnown = option.sizeBytes ?: -1L
             _homeState.update {
                 it.copy(
                     downloadState = HomeDownloadState.Downloading(
-                        url = url,
+                        label = option.formatType.displayLabel,
                         bytesDownloaded = 0L,
-                        totalBytes = -1L
+                        totalBytes = totalKnown,
+                        currentItemIndex = 1,
+                        totalItems = 1
                     )
                 )
             }
-            val outcome = repository.downloadVideo(
-                url = url,
+            val outcome = repository.downloadOption(
+                option = option,
+                displayTitle = media.title,
+                sourceUrl = media.sourceUrl,
                 wifiOnly = prefs.wifiOnly,
                 extractMetadata = prefs.extractMetadata,
                 onProgress = { progress ->
@@ -262,9 +268,11 @@ class MainViewModel(
                         if (current.downloadState is HomeDownloadState.Downloading) {
                             current.copy(
                                 downloadState = HomeDownloadState.Downloading(
-                                    url = url,
+                                    label = option.formatType.displayLabel,
                                     bytesDownloaded = progress.bytesDownloaded,
-                                    totalBytes = progress.totalBytes
+                                    totalBytes = progress.totalBytes,
+                                    currentItemIndex = 1,
+                                    totalItems = 1
                                 )
                             )
                         } else {
@@ -287,21 +295,98 @@ class MainViewModel(
                         )
                     )
                     DownloadOutcome.Cancelled -> current.copy(
-                        downloadState = HomeDownloadState.Cancelled(url)
+                        downloadState = HomeDownloadState.Cancelled(media.sourceUrl)
                     )
-                    is DownloadOutcome.TikTokInfo -> current.copy(
-                        downloadState = HomeDownloadState.TikTokPreview(outcome.metadata)
-                    )
+                    else -> current
                 }
             }
             refreshStorageStats()
         }
     }
 
-    fun cancelDownload() {
+    fun downloadAllPhotos() {
+        val media = _homeState.value.lastResolvedMedia ?: return
+        val photos = media.options
+        if (photos.isEmpty()) return
+
+        activeJob?.cancel()
+        activeJob = viewModelScope.launch {
+            val prefs = preferences.value
+            _homeState.update {
+                it.copy(
+                    downloadState = HomeDownloadState.Downloading(
+                        label = photos.first().formatType.displayLabel,
+                        bytesDownloaded = 0L,
+                        totalBytes = photos.first().sizeBytes ?: -1L,
+                        currentItemIndex = 1,
+                        totalItems = photos.size
+                    )
+                )
+            }
+            val outcome = repository.downloadPhotoBatch(
+                options = photos,
+                displayTitle = media.title,
+                sourceUrl = media.sourceUrl,
+                wifiOnly = prefs.wifiOnly,
+                extractMetadata = prefs.extractMetadata,
+                onProgress = { progress ->
+                    _homeState.update { current ->
+                        if (current.downloadState is HomeDownloadState.Downloading) {
+                            current.copy(
+                                downloadState = HomeDownloadState.Downloading(
+                                    label = photos.first().formatType.displayLabel,
+                                    bytesDownloaded = progress.bytesDownloaded,
+                                    totalBytes = progress.totalBytes,
+                                    currentItemIndex = progress.currentItemIndex,
+                                    totalItems = progress.totalItems
+                                )
+                            )
+                        } else {
+                            current
+                        }
+                    }
+                }
+            )
+            _homeState.update { current ->
+                when (outcome) {
+                    is DownloadOutcome.SavedBatch -> current.copy(
+                        downloadState = HomeDownloadState.SavedBatch(outcome.items, outcome.failedCount),
+                        isFromShareIntent = false
+                    )
+                    DownloadOutcome.Cancelled -> current.copy(
+                        downloadState = HomeDownloadState.Cancelled(media.sourceUrl)
+                    )
+                    is DownloadOutcome.Error -> current.copy(
+                        downloadState = HomeDownloadState.Error(
+                            messageRes = outcome.messageRes,
+                            formatArg = outcome.formatArg,
+                            detail = outcome.detail
+                        )
+                    )
+                    else -> current
+                }
+            }
+            refreshStorageStats()
+        }
+    }
+
+    fun returnToPreview() {
+        val last = _homeState.value.lastResolvedMedia
+        _homeState.update { current ->
+            current.copy(
+                downloadState = if (last != null) {
+                    HomeDownloadState.ResolvedPreview(last)
+                } else {
+                    HomeDownloadState.Idle
+                }
+            )
+        }
+    }
+
+    fun cancelActiveOperation() {
         repository.cancelActiveDownload()
-        downloadJob?.cancel()
-        downloadJob = null
+        activeJob?.cancel()
+        activeJob = null
         val url = _homeState.value.validatedLink.normalizedUrl.orEmpty()
         _homeState.update { current ->
             if (current.downloadState is HomeDownloadState.Downloading ||

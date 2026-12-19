@@ -54,11 +54,11 @@ fun PrivacyPolicyScreen(
         )
         InfoSectionCard(
             title = "Local-only storage",
-            body = "Videos you save and your download history are stored strictly on your device inside Movies/TikSaver and local app storage. Tik Saver does not upload your saved videos or personal files to any server."
+            body = "Videos, audio, and photos you save—along with your download history—are stored strictly on your device inside Movies/TikSaver, Music/TikSaver, Pictures/TikSaver, and local app storage. Tik Saver does not upload your saved files to any server."
         )
         InfoSectionCard(
             title = "Network requests & security",
-            body = "When you paste or share a link, Tik Saver connects directly over secure HTTPS to retrieve public metadata or download an authorized video file you explicitly request. Insecure HTTP links are rejected."
+            body = "When you paste or share a link, Tik Saver connects directly over secure HTTPS to retrieve public metadata or download an authorized media file you explicitly request. Insecure HTTP links are rejected."
         )
         InfoSectionCard(
             title = "Clipboard & permissions",
@@ -88,7 +88,7 @@ fun TermsOfServiceScreen(
         )
         InfoSectionCard(
             title = "No bypassing restrictions",
-            body = "Tik Saver does not bypass private-video settings, DRM, encryption, or platform technical protections. Where a platform restricts direct downloads, Tik Saver lets you open the original post to use the platform's built-in Save option if enabled by the creator."
+            body = "Tik Saver does not bypass private-video settings, DRM, encryption, or platform technical protections. It only displays formats and file sizes genuinely returned by an authorized media source."
         )
         InfoSectionCard(
             title = "User responsibility",
@@ -118,20 +118,20 @@ fun HelpSupportScreen(
         modifier = modifier
     ) {
         InfoSectionCard(
-            title = "How to save a video",
-            body = "Copy an authorized video link (HTTPS), open Tik Saver, tap Paste, and tap Download. Saved videos appear immediately inside the Downloads tab and in Movies/TikSaver on your device."
+            title = "How to save media",
+            body = "Copy an authorized HTTPS video, audio, or image link, open Tik Saver, tap Paste, and tap Fetch media. Choose an available format to save it directly to Downloads and your device media folders."
         )
         InfoSectionCard(
             title = "Sharing directly from another app",
-            body = "Tap Share in another app and choose Tik Saver. The link is automatically populated, validated, and ready to check or save."
+            body = "Tap Share in TikTok or another app and choose Tik Saver. The link is automatically populated, validated, and inspected right on the Home screen."
         )
         InfoSectionCard(
-            title = "Why can't some TikTok links download directly?",
-            body = "Tik Saver respects creator permissions and platform terms and never bypasses technical protections. For TikTok post links, Tik Saver checks public post details and gives you a quick button to open the video and use TikTok's native Save option if the creator allows downloads."
+            title = "Why do some TikTok links show preview only?",
+            body = "Tik Saver respects creator permissions and platform terms and never fakes downloads or redirects to a browser. Direct TikTok format retrieval requires a configured authorized server-side media resolver (MEDIA_API_BASE_URL)."
         )
         InfoSectionCard(
             title = "Managing storage",
-            body = "Open Settings → Storage to check how much space your saved videos use and clear history (with or without deleting files)."
+            body = "Open Settings → Storage to check how much space your saved files use and clear history (with or without deleting files)."
         )
 
         Surface(

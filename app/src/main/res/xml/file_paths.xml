@@ -3,6 +3,12 @@
     <external-files-path
         name="saved_videos"
         path="Movies/TikSaver/" />
+    <external-files-path
+        name="saved_audio"
+        path="Music/TikSaver/" />
+    <external-files-path
+        name="saved_photos"
+        path="Pictures/TikSaver/" />
     <cache-path
         name="video_thumbs"
         path="thumbs/" />
